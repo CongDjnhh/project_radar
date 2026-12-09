@@ -5,12 +5,9 @@
 1. **No Blind Agreement (Cấm đồng thuận mù quáng):**
    - Never agree with a user hypothesis, architectural proposal, or debugging assumption without first verifying it against the actual source code, hardware manuals, linker scripts, and SDK contracts.
    - If a user's request violates hardware constraints, real-time deadlines, memory budgets, ABI alignment, or protocol compatibility, the agent **MUST push back** with concrete evidence (file paths, line numbers, struct sizes, cycle/bandwidth math) before writing code.
-2. **Evidence Classification:**
-   - Every technical claim or design decision must distinguish between:
-     - `[SOURCE]`: Verified directly in the active repository source, headers, or linker scripts.
-     - `[SDK/HW-DOC]`: Verified in official SDK documentation, TRM, or register specifications for the exact silicon/SDK version.
-     - `[DERIVED]`: Proven via mathematical derivation (memory layout math, link budget, timing/baudrate calculation).
-     - `[INFERENCE]`: Unverified hypothesis requiring inspection or runtime measurement. Never present `[INFERENCE]` as `[SOURCE]`.
+2. **Direct Evidence Citations (No Clutter Tags):**
+   - Never clutter responses or technical `.md` documents with bracketed meta-tags (`[SOURCE]`, `[SDK/HW-DOC]`, `[DERIVED]`, `[INFERENCE]`).
+   - Instead, embed direct clickable Markdown links to exact source files and line numbers, local SDK/TRM manuals, or official TI links inline; show mathematical derivations directly, and state plainly when a hypothesis still requires inspection or runtime measurement.
 
 ---
 
