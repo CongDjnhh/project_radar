@@ -1,0 +1,26 @@
+{
+  "name": "awr2944-highway-visualizer",
+  "version": "1.0.0",
+  "description": "Real-time 4-Lane Highway Traffic Radar Visualizer for TI AWR2944PEVM (Zero-Build ESM, 3D WebGL + 2D BEV)",
+  "type": "module",
+  "scripts": {
+    "dev": "python -m http.server 8080",
+    "test": "node tests/test_protocol.js && node tests/test_tracker.js && node tests/test_e2e.js"
+  },
+  "keywords": [
+    "radar",
+    "mmwave",
+    "ti",
+    "awr2944",
+    "awr2944p",
+    "highway",
+    "traffic",
+    "threejs",
+    "webgl",
+    "web-serial"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

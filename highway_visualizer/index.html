@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>CT-Verse Highway Radar · AWR2944PEVM</title>
+    <meta
+      name="description"
+      content="Real-time 4-lane highway traffic radar operations monitor for TI AWR2944PEVM with 3D WebGL highway scene, 2D BEV top-down view, and live speed/lane analytics."
+    />
+    <link rel="icon" href="data:," />
+
+    <!-- Fonts (display=swap ensures clean offline fallback) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    />
+
+    <!-- IBM Carbon Dark + Radix Gray Dark Highway Operations Stylesheet -->
+    <link rel="stylesheet" href="css/highway.css" />
+
+    <!-- ES Module Import Map for Zero-Build Three.js and Addons -->
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three.module.js",
+          "three/addons/OrbitControls.js": "./vendor/OrbitControls.js",
+          "three/addons/stats.module.js": "./vendor/stats.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app-root" class="app-root" data-view-mode="split">
+      <!-- ==================================================================
+           TOP OPERATIONS TOOLBAR
+           ================================================================== -->
+      <header id="top-toolbar" class="toolbar-header">
+        <!-- Brand Badge -->
+        <div class="toolbar-section brand-group">
+          <div class="brand-logo">
+            <span class="brand-glyph" aria-hidden="true">⬡</span>
+            <span class="brand-title">CT-VERSE HIGHWAY RADAR</span>
+          </div>
+          <span class="badge-chip chip-hardware" title="Texas Instruments 77 GHz 4-Lane Radar">AWR2944PEVM</span>
+          <output id="connection-status" class="link-status-chip status-live" role="status" aria-live="polite"
+            >MOCK ACTIVE</output
+          >
+        </div>
+
+        <!-- Source Selector + Contextual Stream Controls -->
+        <div class="toolbar-section source-group">
+          <label for="source-select" class="toolbar-label">SOURCE</label>
+          <select id="source-select" class="form-select-sm" aria-label="Radar data source">
+            <option value="mock" selected>Mock AWR2944P UART</option>
+            <option value="serial">WebSerial · Data UART (3.125M)</option>
+            <option value="ws">WebSocket Bridge</option>
+            <option value="replay">Replay · .bin / .json</option>
+          </select>
+
+          <!-- Serial Controls (shown when source === 'serial') -->
+          <div id="serial-controls-group" class="source-contextual" hidden>
+            <button
+              id="btn-connect-data"
+              type="button"
+              class="btn btn-sm btn-primary"
+              title="Open AWR2944PEVM Data UART port at 3,125,000 baud"
+            >
+              Connect Data UART (3.125M)
+            </button>
+            <button
+              id="btn-toolbar-send-cfg"
+              type="button"
+              class="btn btn-sm btn-secondary"
+              title="Select a TI .cfg file and send to radar CLI UART (115,200 baud)"
+            >
+              Send .cfg
+            </button>
+          </div>
+
+          <!-- WebSocket Controls (shown when source === 'ws') -->
+          <div id="ws-controls-group" class="source-contextual" hidden>
+            <input
+              id="ws-url-input"
+              class="form-input-sm ws-url-input"
+              type="url"
+              value="ws://127.0.0.1:8081"
+              spellcheck="false"
+              aria-label="WebSocket bridge URL"
+            />
+            <button id="btn-connect-ws" type="button" class="btn btn-sm btn-primary">Connect WS</button>
+          </div>
+
+          <!-- Replay Controls (shown when source === 'replay') -->
+          <div id="replay-controls-group" class="source-contextual" hidden>
+            <button id="btn-load-replay" type="button" class="btn btn-sm btn-secondary">Load .bin / .json</button>
+            <input
+              id="replay-file-input"
+              type="file"
+              accept=".bin,.raw,.uart,.dat,.rfrm,.json,.csv"
+              hidden
+            />
+            <button id="btn-replay-back" type="button" class="btn btn-sm btn-outline" title="Previous frame" disabled>
+              −1
+            </button>
+            <button id="btn-replay-step" type="button" class="btn btn-sm btn-outline" title="Next frame" disabled>
+              +1
+            </button>
+            <select id="replay-speed" class="form-select-sm replay-speed-select" aria-label="Replay speed">
+              <option value="0.25">0.25×</option>
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+            <input
+              id="replay-timeline"
+              class="replay-timeline"
+              type="range"
+              min="0"
+              max="0"
+              value="0"
+              step="1"
+              aria-label="Replay frame timeline"
+              disabled
+            />
+            <span id="replay-frame-counter" class="toolbar-counter">0 / 0</span>
+          </div>
+        </div>
+
+        <!-- View Mode, Camera Presets, Playback, Record, Settings -->
+        <div class="toolbar-section actions-group">
+          <div class="segmented-group" role="group" aria-label="Viewport layout mode">
+            <button
+              type="button"
+              class="btn btn-sm btn-seg active"
+              data-view-mode="split"
+              aria-pressed="true"
+            >
+              Split 3D+2D
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-seg"
+              data-view-mode="3d"
+              aria-pressed="false"
+            >
+              3D
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-seg"
+              data-view-mode="bev"
+              aria-pressed="false"
+            >
+              2D BEV
+            </button>
+          </div>
+
+          <div class="segmented-group" role="group" aria-label="3D camera presets">
+            <button
+              type="button"
+              class="btn btn-sm btn-seg active"
+              data-camera-preset="iso"
+              aria-pressed="true"
+              title="Isometric highway overview (Key: 1)"
+            >
+              ISO
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-seg"
+              data-camera-preset="top"
+              aria-pressed="false"
+              title="Overhead top-down perspective (Key: 2)"
+            >
+              Top
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-seg"
+              data-camera-preset="gantry"
+              aria-pressed="false"
+              title="Radar gantry mount perspective (Key: 3)"
+            >
+              Gantry
+            </button>
+          </div>
+
+          <button
+            id="btn-play-pause"
+            type="button"
+            class="btn btn-sm btn-primary"
+            aria-pressed="true"
+            title="Pause or resume radar stream (Key: Space)"
+          >
+            ⏸ Pause
+          </button>
+
+          <button
+            id="btn-record-bin"
+            type="button"
+            class="btn btn-sm btn-secondary"
+            aria-pressed="false"
+            title="Record raw AWR2944P binary packets to .bin file"
+          >
+            ● Record .bin
+          </button>
+
+          <button
+            id="btn-settings-toggle"
+            type="button"
+            class="btn btn-sm btn-outline"
+            aria-expanded="false"
+            aria-controls="settings-drawer"
+            title="Configure highway lanes, radar height, mock scenario, and UART/CFG"
+          >
+            ⚙ Settings
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================================================================
+           TOP KPI & 4-LANE STATUS STRIP (Mounted by HighwayHud.js)
+           ================================================================== -->
+      <section id="highway-hud" class="highway-hud" aria-label="Highway traffic KPIs and lane telemetry"></section>
+
+      <!-- ==================================================================
+           MAIN WORKSPACE: SPLIT 3D/2D VIEWPORT + ACTIVE VEHICLES PANEL
+           ================================================================== -->
+      <main id="main-content" class="main-content">
+        <div class="work-area">
+          <!-- Central 3D + 2D BEV Split Viewport -->
+          <section id="viewport-container" class="viewport-container" aria-label="Highway 3D and 2D Bird's-Eye View">
+            <!-- 3D WebGL Highway Pane -->
+            <div id="pane-3d" class="viewport-pane pane-3d">
+              <div id="highway-3d-container" class="highway-3d-container"></div>
+              <div id="label-overlay" class="label-overlay" aria-hidden="true"></div>
+              <div class="pane-badge">3D HIGHWAY · Z-UP</div>
+            </div>
+
+            <!-- Draggable Split Divider -->
+            <div
+              id="split-divider"
+              class="split-divider"
+              role="separator"
+              tabindex="0"
+              aria-orientation="vertical"
+              aria-label="Resize 3D and 2D BEV split view"
+              title="Drag to adjust 3D / 2D BEV split ratio"
+            >
+              <div class="divider-line"></div>
+              <div class="divider-thumb">⋮</div>
+            </div>
+
+            <!-- 2D BEV Top-Down 4-Lane Pane -->
+            <div id="pane-bev" class="viewport-pane pane-bev">
+              <canvas id="bev-canvas" class="bev-canvas" aria-label="2D Bird's-Eye View 4-lane highway canvas"></canvas>
+              <div class="pane-badge">2D BEV · 4 LANES</div>
+            </div>
+          </section>
+
+          <!-- Right / Bottom Active Vehicles Telemetry Panel (Mounted by VehicleTable.js) -->
+          <aside id="vehicle-panel" class="vehicle-panel" aria-label="Active highway vehicles telemetry"></aside>
+        </div>
+      </main>
+
+      <!-- ==================================================================
+           COLLAPSIBLE SETTINGS DRAWER (Mounted by SettingsPanel.js)
+           ================================================================== -->
+      <div id="settings-backdrop" class="settings-backdrop" hidden></div>
+      <aside
+        id="settings-drawer"
+        class="settings-drawer"
+        aria-label="Highway radar settings and hardware controls"
+        hidden
+      ></aside>
+
+      <!-- Shared hidden .cfg file picker usable by both toolbar and drawer -->
+      <input id="cfg-file-input" type="file" accept=".cfg,.txt" hidden />
+    </div>
+
+    <!-- Application Bootstrap -->
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
